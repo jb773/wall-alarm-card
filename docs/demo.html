@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wall Alarm Card · Offline demo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f5f8;
+      color: #172536;
+      font: 15px/1.45 system-ui;
+      --card-background-color: white;
+      --primary-text-color: #172536;
+      --secondary-background-color: #edf3f8;
+      --secondary-text-color: #526579;
+      --divider-color: #d5dee7;
+      --primary-color: #116da1;
+    }
+    body.dark {
+      background: #10181f;
+      color: white;
+      --card-background-color: #1c2a35;
+      --primary-text-color: white;
+      --secondary-background-color: #0c151e;
+      --secondary-text-color: #b5c6cf;
+      --divider-color: #435662;
+      color-scheme: dark;
+    }
+    main {
+      max-width: 1040px;
+      margin: auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 38px);
+      letter-spacing: -0.04em;
+      margin: 10px 0 0;
+    }
+    small {
+      color: var(--secondary-text-color);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+    }
+    p {
+      color: var(--secondary-text-color);
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+    aside {
+      position: sticky;
+      top: 16px;
+      min-width: 0;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    select {
+      padding: 10px;
+      color: inherit;
+      font: inherit;
+      border: 1px solid var(--divider-color);
+      background: var(--card-background-color);
+      border-radius: 9px;
+    }
+    wall-alarm-card-editor {
+      display: block;
+      min-width: 0;
+    }
+    @media (max-width: 720px) {
+      article {
+        display: block;
+      }
+      aside {
+        position: static;
+      }
+    }
+  </style>
+  <main>
+    <small>Home Assistant &nbsp; / &nbsp; Offline demo</small>
+    <h1>Wall Alarm Card</h1>
+    <p>
+      Use dummy codes only. This simulation accepts any nonempty code. No
+      connection to your home.
+    </p>
+    <article>
+      <aside>
+        <nav>
+          <select id="state" aria-label="Alarm state"></select>
+          <select id="format" aria-label="Code format">
+            <option value="number">Numeric</option>
+            <option value="text">Text</option>
+            <option value="">No code</option>
+          </select>
+          <label><input type="checkbox" id="dark" /> Dark</label>
+          <label><input type="checkbox" id="required" /> Code to arm</label>
+        </nav>
+        <wall-alarm-card></wall-alarm-card>
+        <p id="notice" role="status">
+          Change a setting or try an arm button. Icons are simplified here.
+        </p>
+      </aside>
+      <wall-alarm-card-editor></wall-alarm-card-editor>
+    </article>
+  </main>
+  <script src="../dist/wall-alarm-card.js"></script>
+  <script>
+    customElements.define(
+      'ha-card',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.style.display = '';
+        }
+      },
+    );
+    customElements.define(
+      'ha-icon',
+      class extends HTMLElement {
+        static observedAttributes = ['icon'];
+        attributeChangedCallback(_, before, id) {
+          this.textContent = id.includes('backspace')
+            ? '⌫'
+            : id.includes('home')
+              ? '⌂'
+              : id.includes('moon')
+                ? '☾'
+                : id.includes('off')
+                  ? '✓'
+                  : '◆';
+          this.style.fontSize = '22px';
+        }
+      },
+    );
+    const card = document.querySelector('wall-alarm-card');
+    const editor = document.querySelector('wall-alarm-card-editor');
+    const pick = document.querySelector('#state');
+    const format = document.querySelector('#format');
+    const required = document.querySelector('#required');
+    const notice = document.querySelector('#notice');
+    const entity = 'alarm_control_panel.example';
+    for (const id of [
+      'disarmed',
+      'armed_home',
+      'armed_away',
+      'armed_night',
+      'armed_vacation',
+      'armed_custom_bypass',
+      'arming',
+      'disarming',
+      'pending',
+      'triggered',
+      'unavailable',
+      'unknown',
+    ]) {
+      pick.add(
+        new Option(id[0].toUpperCase() + id.slice(1).replaceAll('_', ' '), id),
+      );
+    }
+    function refresh() {
+      const panel = {
+        state: pick.value,
+        attributes: {
+          friendly_name: 'Demo',
+          code_format: format.value || null,
+          code_arm_required: required.checked,
+          supported_features: 55,
+        },
+      };
+      const hass = {
+        states: {
+          [entity]: panel,
+          'script.demo': { attributes: { friendly_name: 'Demo away script' } },
+        },
+        formatEntityState: () => pick.selectedOptions[0].text,
+        async callService(domain, service) {
+          notice.textContent = 'Simulated ' + domain + '.' + service;
+          pick.value =
+            domain === 'script'
+              ? 'armed_away'
+              : service === 'alarm_disarm'
+                ? 'disarmed'
+                : service.replace('alarm_arm_', 'armed_');
+          refresh();
+        },
+      };
+      editor.hass = hass;
+      card.hass = hass;
+    }
+    function apply(config) {
+      editor.setConfig(config);
+      card.setConfig(config);
+    }
+    editor.addEventListener('config-changed', (event) =>
+      apply(event.detail.config),
+    );
+    pick.onchange = format.onchange = required.onchange = refresh;
+    document.querySelector('#dark').onchange = (e) =>
+      document.body.classList.toggle('dark', e.target.checked);
+    apply({ type: 'custom:wall-alarm-card', entity });
+    refresh();
+  </script>
+</html>
