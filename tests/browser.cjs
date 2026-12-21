@@ -71,7 +71,7 @@ const assert = require('node:assert/strict');
       check(pick.value === 'disarmed', 'confirmed');
       for (const s of ['unknown', 'unavailable', 'disarming']) {
         state(s);
-        check(!find('button'), 'disabled ' + s);
+        check(!find('button:not(.header)'), 'disabled ' + s);
       }
       card.setConfig({ entity: 'alarm_control_panel.missing' });
       check(
@@ -105,12 +105,73 @@ const assert = require('node:assert/strict');
         events === Object.keys(editor.inputs).length * 2 - 1,
         'all editor events',
       );
-      check(Object.keys(editor.inputs).length === 47, 'all 47 options present');
+      check(Object.keys(editor.inputs).length === 66, 'all 66 options present');
       apply({ ...base, arm_home_script: 'script.demo' });
       press('[data-arm=home]');
       check(notice.textContent.includes('script.turn_on'), 'script');
       required.checked = false;
       format.value = 'number';
+      state('disarmed');
+      apply({ ...base, arm_code: 'keypad_first', arm_home_code: 'omit' });
+      check(find('.display') && !find('.history'), 'keypad visible without history icon');
+      check(find('[data-arm=away]').disabled && !find('[data-arm=home]').disabled, 'mixed modes');
+      let sent;
+      card._hass.callService = (...args) => { sent = args; };
+      required.checked = true;
+      refresh();
+      card._hass.callService = (...args) => { sent = args; };
+      for (const key of ['arm_code', 'arm_home_code'])
+        check(!editor.inputs[key].querySelector('[value=omit]').disabled, 'allow override ' + key);
+      check(find('[data-arm=home] small').textContent === 'No code', 'identify button-only mode');
+      press('[data-arm=home]');
+      check(sent[1] === 'alarm_arm_home' && !('code' in sent[2]), 'explicit override wins');
+      card.setConfig({ ...base, arm_code: 'omit' });
+      press('[data-arm=away]');
+      check(sent[1] === 'alarm_arm_away' && !('code' in sent[2]), 'global override wins');
+      card.setConfig({ ...base, arm_code: 'keypad_first' });
+      press('[data-key="0"]');
+      press('[data-key="2"]');
+      press('[data-arm=home]');
+      check(sent[2].code === '02', 'required panel receives shared keypad digits');
+      required.checked = false;
+      refresh();
+      card.setConfig({ ...base, arm_code: 'keypad_first', arm_home_code: 'omit' });
+      card._hass.callService = (...args) => { sent = args; };
+      press('[data-key="0"]');
+      press('[data-arm=home]');
+      check(sent[1] === 'alarm_arm_home' && !('code' in sent[2]), 'omit ignores typed code');
+      card.setConfig({ ...base, arm_code: 'keypad_first' });
+      press('[data-key="0"]');
+      press('[data-arm=away]');
+      check(sent[1] === 'alarm_arm_away' && sent[2].code === '0', 'keypad first');
+      format.value = '';
+      apply({ ...base, disarm_code: 'prompt' });
+      state('armed_home');
+      check(find('.display'), 'force disarm keypad');
+      format.value = 'number';
+      state('disarmed');
+      apply({ ...base, arm_home_code: 'prompt', arm_away_code: 'omit',
+        disarm_away_code: 'omit', arm_code: 'prompt' });
+      press('[data-arm=home]');
+      press('[data-key="1"]');
+      let history;
+      card.addEventListener('hass-more-info', e => history = e.detail, { once: true });
+      press('.state');
+      check(history.entityId === entity && history.tab === 'history' && !card._code, 'history');
+      press('[data-arm=away]');
+      check(pick.value === 'armed_away' && !find('.display'), 'code-free away');
+      press('.disarm');
+      check(find('.cancel'), 'confirm code-free disarm');
+      apply({ ...base, state_tap_action: 'none' });
+      let details;
+      card.addEventListener('hass-more-info', e => details = e.detail, { once: true });
+      press('[data-key="2"]');
+      press('.state');
+      check(!details && !find('button.header') && card._code === '2', 'inert state');
+      apply({ ...base, state_tap_action: 'entity' });
+      press('[data-key="3"]');
+      press('.state');
+      check(details.entityId === entity && !('tab' in details) && !card._code, 'entity details');
       state('disarmed');
       apply({
         ...base,
@@ -180,6 +241,32 @@ const assert = require('node:assert/strict');
       refresh();
     });
     await page.clock.install();
+    await page.evaluate(() => {
+      pick.value = 'disarmed';
+      refresh();
+      card.setConfig({ entity, arm_home_hold: true });
+    });
+    const home = page.locator('[data-arm=home]');
+    assert.equal(await home.locator('small').innerText(), 'HOLD');
+    await page.evaluate(() =>
+      card.setConfig({ entity, arm_home_hold: true, show_hold_text: false }),
+    );
+    assert.equal(await home.locator('small').count(), 0);
+    assert.equal(await home.getAttribute('aria-description'), 'Press and hold to activate');
+    await home.click();
+    await page.clock.fastForward(1000);
+    assert.equal(await page.evaluate(() => pick.value), 'disarmed');
+    await home.hover();
+    await page.mouse.down();
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(1000);
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => pick.value), 'disarmed');
+    await home.hover();
+    await page.mouse.down();
+    await page.clock.fastForward(1000);
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => pick.value), 'armed_home');
     await page.evaluate(() => {
       window.calls = [];
       card.setConfig({ entity, idle_seconds: 5, wait_seconds: 3 });

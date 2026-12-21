@@ -1,7 +1,7 @@
 // Wall Alarm Card | MIT | single-file Home Assistant dashboard module
 (() => {
   'use strict';
-  const CARD_VERSION = '1.0.0';
+  const CARD_VERSION = '1.1.0';
   const STATES = {
     disarmed: {
       icon: 'mdi:shield-off-outline',
@@ -56,15 +56,25 @@
     custom_bypass: [16, 'Custom bypass', 'mdi:security'],
   };
 
+  const stateActions = {
+    history: 'Show alarm history',
+    entity: 'Open alarm panel details',
+    none: 'Do nothing',
+  };
+
   // Each field defines the live editor, validation rules and runtime default.
   const groups = {
     Alarm: {
       entity: ['Alarm panel', 'alarm_control_panel'],
       name: ['Display name', 'text', 'Home Alarm'],
       show_name: ['Show name', 'checkbox', true],
-      arm_code: ['Code for direct arming', ['auto', 'prompt', 'omit'], 'auto'],
+      state_tap_action: ['When you tap the alarm state', Object.keys(stateActions), 'history'],
+    },
+    'Arming and disarming': {
+      arm_code: ['When disarmed · how to arm', ['auto', 'keypad_first', 'prompt', 'omit'], 'auto'],
+      disarm_code: ['When armed · how to disarm', ['auto', 'prompt', 'omit'], 'auto'],
       confirm_disarm: [
-        'Confirm disarm on panels without a code',
+        'Ask for confirmation when disarming without a code',
         'checkbox',
         true,
       ],
@@ -105,6 +115,8 @@
       pulse: ['Pulse border when triggered', 'checkbox', true],
     },
     'Keypad and feedback': {
+      arm_hold_ms: ['Hold to arm (ms)', 'number', 900, 400, 3000],
+      show_hold_text: ['Show “HOLD” on buttons that require a hold', 'checkbox', true],
       disarm_label: ['Disarm button', 'text', 'Disarm'],
       prompt: ['Code prompt', 'text', 'Enter code'],
       cancel_label: ['Cancel button', 'text', 'Cancel'],
@@ -129,6 +141,9 @@
         'checkbox',
         ['home', 'away'].includes(id),
       ],
+      ['arm_' + id + '_code']: ['How to arm', ['inherit', 'auto', 'keypad_first', 'prompt', 'omit'], 'inherit'],
+      ['arm_' + id + '_hold']: ['Hold instead of tapping to arm', 'checkbox', false],
+      ['disarm_' + id + '_code']: ['How to disarm from this mode', ['inherit', 'auto', 'prompt', 'omit'], 'inherit'],
       ['arm_' + id + '_label']: ['Button label', 'text', title],
       ['arm_' + id + '_icon']: ['Icon (mdi:...)', 'icon', icon],
       ['arm_' + id + '_script']: ['Optional script override', 'script'],
@@ -225,6 +240,14 @@
     --mdc-icon-size: 24px;
   }
   .titles { min-width: 0; }
+  button.header { background: transparent; border: 0; padding: 0; text-align: start; border-radius: 12px; min-height: 44px; }
+  button.header:hover .state { text-decoration: underline; text-underline-offset: 3px; }
+  div.header { min-height: 44px; }
+  .arm.hold { position: relative; overflow: hidden; -webkit-touch-callout: none; }
+  .hold small { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+  .hold::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--primary-color, #2196f3); transform: scaleX(0); }
+  .hold.holding { border-color: var(--primary-color, #2196f3); }
+  .hold.holding::after { transform: scaleX(1); transition: transform var(--duration) linear; }
   .state { font-size: var(--wall-state-font); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
   .name { font-size: 13px; opacity: 0.75; line-height: 1.3; overflow-wrap: anywhere; }
 
@@ -335,7 +358,7 @@
       this._generation = 0;
       this._timers = {};
       this._hide = () => {
-        if (document.hidden && !this._busy && (this._pad || this._target))
+        if (document.hidden && !this._busy && (this._pad || this._target || this._timers.arm))
           this._resetView();
       };
     }
@@ -449,21 +472,35 @@
       const modes = ready ? this._modes() : [];
       const count = modes.length;
       const inline = count > 0 && count <= 2;
+      const interactive = c.state_tap_action !== 'none';
+      const headerTag = interactive ? 'button' : 'div';
       root.innerHTML = `<style>${STYLE}
       @container (min-width: ${c.inline_min_width}px) {
         .disarmed-row.auto { grid-template-columns:minmax(0,1fr) repeat(var(--count),96px); }
         .disarmed-row.auto .header { grid-column:auto; }
       }
-    </style><ha-card><div class="header" role="status">
+    </style><ha-card><${headerTag} class="header">
       <span class="badge"><ha-icon class="state-icon"></ha-icon></span>
-      <div class="titles"><div class="state"></div><div class="name"></div></div>
-    </div><div class="feedback" role="status" hidden></div></ha-card>`;
+      <span class="titles" aria-live="polite"><span class="state"></span><br><span class="name"></span></span>
+    </${headerTag}><div class="feedback" role="status" hidden></div></ha-card>`;
       const card = root.querySelector('ha-card');
       if (!state) {
         card.textContent = 'Entity not found: ' + c.entity;
         return;
       }
       const header = card.querySelector('.header');
+      if (interactive) {
+        header.type = 'button';
+        header.title = stateActions[c.state_tap_action];
+        header.onclick = () => {
+          if (this._code || this._target) this._resetView();
+          const detail = { entityId: c.entity };
+          if (c.state_tap_action === 'history') detail.tab = 'history';
+          this.dispatchEvent(new CustomEvent('hass-more-info', {
+            bubbles: true, composed: true, detail,
+          }));
+        };
+      }
       if (c.show_name) header.querySelector('.name').textContent = c.name;
       else header.querySelector('.name').hidden = true;
       const feedback = card.querySelector('.feedback');
@@ -496,34 +533,47 @@
         card.style.setProperty('--' + k, v);
       if (c.density === 'compact') card.classList.add('compact');
 
+      const policyFor = (id) => {
+        if (c['arm_' + id + '_script']) return 'omit';
+        const override = c['arm_' + id + '_code'];
+        const policy = override === 'inherit' ? c.arm_code : override;
+        if (policy !== 'auto') return policy;
+        return (a.code_arm_required ?? Boolean(a.code_format)) ? 'prompt' : 'omit';
+      };
+      let armRow;
       if (ready && !this._target) {
-        card.classList.add(
+        const first = modes.some(id => policyFor(id) === 'keypad_first');
+        if (!first) card.classList.add(
           'disarmed',
           c.disarmed_surface === 'card' ? 'card-surface' : 'transparent',
         );
         const row = add(
-          'disarmed-row ' + (inline ? c.disarmed_layout : 'stacked'),
+          'disarmed-row ' + (inline && !first ? c.disarmed_layout : 'stacked'),
         );
-        row.append(header);
+        if (first) armRow = row;
+        else row.append(header);
         for (const id of modes) {
           const prefix = 'arm_' + id;
-          const b = button(row, 'arm', '', () => {
-            if (
-              !c[prefix + '_script'] &&
-              (c.arm_code === 'prompt' ||
-                (c.arm_code === 'auto' &&
-                  (a.code_arm_required ?? Boolean(a.code_format))))
-            ) {
-              this._resetView(id);
-            } else this._send(id);
-          });
+          const policy = policyFor(id);
+          const activate = () => {
+            if (policy === 'prompt' && !first) this._resetView(id);
+            else this._send(id, policy !== 'omit');
+          };
+          const b = button(row, 'arm', '', activate);
           b.dataset.arm = id;
+          if (first && policy !== 'omit') b.dataset.needsCode = '';
           b.innerHTML = '<span class="badge"><ha-icon></ha-icon></span>';
           b.querySelector('ha-icon').setAttribute('icon', c[prefix + '_icon']);
           b.append(c[prefix + '_label']);
+          if (first && policy === 'omit') {
+            const hint = document.createElement('small');
+            hint.textContent = c[prefix + '_script'] ? 'Run script' : 'No code';
+            b.append(hint);
+          }
+          if (c[prefix + '_hold']) this._holdArm(b, activate);
         }
         if (!count) this._message('No enabled arm modes are available.');
-        return;
+        if (!first) return;
       }
       if (!active && !ready) return;
       card.classList.add('armed');
@@ -531,7 +581,9 @@
       if (state === 'triggered' && c.pulse) card.classList.add('triggered');
       const target = this._target || 'disarm';
       const label = ready ? c['arm_' + target + '_label'] : c.disarm_label;
-      if (!ready && !a.code_format) {
+      const override = c['disarm_' + state.replace(/^armed_/, '') + '_code'];
+      const disarmCode = !override || override === 'inherit' ? c.disarm_code : override;
+      if (!ready && (disarmCode === 'omit' || (disarmCode === 'auto' && !a.code_format))) {
         const row = add(this._target ? 'actions' : 'keypad');
         if (this._target) {
           button(row, 'cancel', c.cancel_label, () => this._resetView());
@@ -551,7 +603,7 @@
       }
 
       this._pad = true;
-      if (ready) add('intent').textContent = label;
+      if (ready && !armRow) add('intent').textContent = label;
       if (a.code_format && a.code_format !== 'number') {
         const entry = document.createElement('input');
         entry.type = 'password';
@@ -566,12 +618,12 @@
           this._changed();
         };
         entry.onkeydown = (e) => {
-          if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
+          if (!armRow && e.key === 'Enter' && !e.isComposing && !e.repeat) {
             e.preventDefault();
             this._send(target);
           }
         };
-        button(add('keypad'), 'key disarm wide', label, () =>
+        if (!armRow) button(add('keypad'), 'key disarm wide', label, () =>
           this._send(target),
         );
       } else {
@@ -600,13 +652,58 @@
                 () => clearTimeout(this._timers.hold);
           }
         }
-        button(grid, 'key disarm', label, () => this._send(target));
+        if (armRow) button(grid, 'key', 'C', () => {
+          this._code = '';
+          this._changed();
+        }).setAttribute('aria-label', 'Clear code');
+        else button(grid, 'key disarm', label, () => this._send(target));
       }
-      if (ready) {
+      if (armRow) card.insertBefore(armRow, feedback);
+      else if (ready) {
         button(card, 'cancel', c.cancel_label, () => this._resetView());
         this._idle();
       }
       this._display();
+    }
+    _holdArm(b, activate) {
+      const duration = this.c.arm_hold_ms;
+      b.classList.add('hold');
+      b.style.setProperty('--duration', duration + 'ms');
+      if (this.c.show_hold_text) {
+        const hint = document.createElement('small');
+        hint.textContent = 'Hold';
+        b.append(hint);
+      } else {
+        b.setAttribute('aria-description', 'Press and hold to activate');
+      }
+      b.onclick = null;
+      b.oncontextmenu = (e) => e.preventDefault();
+      const cancel = () => {
+        if (!b.classList.contains('holding')) return;
+        clearTimeout(this._timers.arm);
+        delete this._timers.arm;
+        b.classList.remove('holding');
+      };
+      const start = () => {
+        if (this._timers.arm || this._busy) return;
+        b.classList.add('holding');
+        this._timers.arm = setTimeout(() => {
+          cancel();
+          if (b.isConnected && document.hasFocus()) activate();
+        }, duration);
+      };
+      b.onpointerdown = (e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
+        start();
+      };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = b.onblur = cancel;
+      b.onkeydown = (e) => {
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!e.repeat) start();
+      };
+      b.onkeyup = cancel;
     }
     _idle() {
       clearTimeout(this._timers.idle);
@@ -630,6 +727,8 @@
         display.className = 'display ' + (this._code ? 'code' : 'empty');
       }
       const submit = this.shadowRoot.querySelector('.disarm');
+      for (const b of this.shadowRoot.querySelectorAll('[data-needs-code]'))
+        b.disabled = this._busy || !this._code;
       if (submit) submit.disabled = this._busy || (this._pad && !this._code);
     }
     _message(text) {
@@ -643,12 +742,12 @@
           new CustomEvent('haptic', { detail, bubbles: true, composed: true }),
         );
     }
-    _send(target) {
-      if (this._busy || !this.isConnected || (this._pad && !this._code)) return;
+    _send(target, useCode = this._pad) {
+      if (this._busy || !this.isConnected || (useCode && !this._code)) return;
       const disarm = target === 'disarm';
       const script = !disarm && this.c['arm_' + target + '_script'];
       const data = { entity_id: script || this.c.entity };
-      if (!script && this._code) data.code = this._code;
+      if (useCode && !script && this._code) data.code = this._code;
       const pending = disarm ? null : this._target;
       this._clear();
       this._busy = true;
@@ -659,8 +758,15 @@
         .forEach((el) => (el.disabled = true));
       this._message(disarm ? 'Disarming…' : 'Arming…');
       this._haptic('medium');
-      const fail = () => {
+      const fail = (error) => {
         if (generation !== this._generation) return;
+        const missingCode = !disarm && !script && !data.code &&
+          /arming requires a code/i.test(error?.message || String(error));
+        if (missingCode) {
+          this._resetView(target);
+          this._message('This panel requires a code to arm.');
+          return;
+        }
         this._resetView(pending);
         this._message(disarm ? 'Disarm not confirmed' : 'Arm not confirmed');
         this._haptic('failure');
@@ -680,15 +786,17 @@
               data,
             );
         Promise.resolve(request).catch(fail);
-      } catch {
-        fail();
+      } catch (error) {
+        fail(error);
       }
     }
   }
 
   const hints = {
     Alarm:
-      'Auto uses the panel’s code requirement. Prompt always asks. Omit sends no arm code. Script overrides never receive a code.',
+      'The alarm state is the status at the top of the card, such as Disarmed or Armed Home.',
+    'Arming and disarming':
+      'To keep the keypad visible while disarmed, choose “Show keypad first”. These defaults apply to all modes unless you change a mode below. Text codes use a password field.',
     Layout:
       'Auto uses the card width. Three or more modes always stack. Blank heights follow spacing.',
     Appearance:
@@ -718,12 +826,36 @@
         );
         if (signature !== this._signature) this._options();
         this._signature = signature;
+        this._explainDefaults();
       }
     }
     setConfig(config) {
       this.config = { ...config };
       if (!this.inputs.entity) this._build();
       for (const key of Object.keys(fields)) this._sync(key);
+      this._explainDefaults();
+    }
+    _explainDefaults() {
+      if (!this.inputs.entity) return;
+      const a = this._hass?.states[this.config.entity]?.attributes;
+      const entry = a?.code_format && a.code_format !== 'number' ? 'password field' : 'keypad';
+      for (const action of ['arm', 'disarm']) {
+        const field = this.inputs[action + '_code'];
+        const arm = action === 'arm';
+        const needsCode = arm ? (a?.code_arm_required ?? !!a?.code_format) : !!a?.code_format;
+        const behavior = needsCode ? (arm ? entry + ' after mode selection' : entry) : 'button only';
+        const auto = field.querySelector('[value="auto"]');
+        const caption = a ? 'Panel default · ' + behavior : 'Follow the alarm panel';
+        if (auto.text !== caption) auto.text = caption;
+        for (const id of Object.keys(MODES)) {
+          const mode = this.inputs[action + '_' + id + '_code'];
+          const script = arm && this.config['arm_' + id + '_script'];
+          mode.disabled = !!script;
+          const inherited = 'Default · ' + (field.value === 'auto' ? behavior : field.selectedOptions[0].text);
+          if (mode.options[0].text !== inherited) mode.options[0].text = inherited;
+          mode.title = script ? 'This script runs without a code' : '';
+        }
+      }
     }
     _options() {
       if (!this._hass) return;
@@ -787,6 +919,7 @@
       else config[key] = value;
       this.config = config;
       this._sync(key);
+      this._explainDefaults();
       this.dispatchEvent(
         new CustomEvent('config-changed', {
           detail: { config },
@@ -815,12 +948,12 @@
     </style>`;
       for (const [title, specs] of Object.entries(groups)) {
         const group = document.createElement('details');
-        group.open = title === 'Alarm';
+        group.open = title === 'Alarm' || title === 'Arming and disarming';
         group.innerHTML = '<summary></summary><p></p>';
         group.querySelector('summary').textContent = title;
         group.querySelector('p').textContent =
           hints[title] ||
-          'Direct actions require panel support. Choose a script to replace the panel action.';
+          'Use the defaults above or change this mode only. A script replaces the arm action and skips code entry.';
         this.shadowRoot.append(group);
         for (const [key, [label, type, , min, max]] of Object.entries(specs)) {
           const row = document.createElement('section');
@@ -832,8 +965,16 @@
             ['alarm_control_panel', 'script'].includes(type);
           const el = document.createElement(select ? 'select' : 'input');
           if (Array.isArray(type)) {
+            const arming = key.startsWith('arm_');
+            const names = key === 'state_tap_action' ? stateActions : key.endsWith('_code') ? {
+              inherit: 'Use card default',
+              auto: 'Follow the alarm panel',
+              keypad_first: 'Show keypad first, then choose a mode',
+              prompt: arming ? 'Choose a mode, then enter a code' : 'Show keypad to disarm',
+              omit: arming ? 'Arm with a button, no code' : 'Disarm with a button, no code',
+            } : {};
             for (const item of type)
-              el.add(new Option(item[0].toUpperCase() + item.slice(1), item));
+              el.add(new Option(names[item] || item[0].toUpperCase() + item.slice(1), item));
           } else if (!select) el.type = type === 'icon' ? 'text' : type;
           if (type === 'number') {
             el.min = min;

@@ -4,12 +4,14 @@
 [![Release](https://img.shields.io/github/v/release/jb773/wall-alarm-card)](https://github.com/jb773/wall-alarm-card/releases/latest)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)
 
-A Home Assistant dashboard card for a wall tablet, phone or desktop. When the alarm is off, choose an arm mode. When it is on, the same space becomes a keypad, a masked text field or a disarm button. The panel determines which control you see.
+A Home Assistant dashboard card for a wall tablet, phone or desktop. Choose how to arm and disarm, with separate options for each mode.
 
 **[Open in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)** · [All settings](docs/settings.md) · [Changes](CHANGELOG.md) · [Maintainer guide](RELEASE.md)
 
 - Configure everything in the dashboard editor. No YAML, helpers or extra cards required.
 - Choose Home, Away, Night, Vacation or Custom bypass. Give each button its own icon, label or script.
+- Choose whether tapping the alarm state opens history, opens the panel’s entity details or does nothing.
+- Choose code entry, a tap or a timed hold for each arm mode. Configure disarm prompts separately.
 - Fit the controls to the available card width, including narrow columns on wide displays.
 - Adjust key height, spacing, colors, corners and feedback. The triggered border respects reduced motion.
 - Keep codes out of saved settings. Hold delete to clear a numeric entry.
@@ -33,7 +35,7 @@ If the card is missing, check **Settings → Dashboards → ⋮ → Resources** 
 
 ## Install manually
 
-Download [wall-alarm-card.js](https://github.com/jb773/wall-alarm-card/releases/latest/download/wall-alarm-card.js), copy it to `/config/www/wall-alarm-card.js` and register `/local/wall-alarm-card.js?v=1.0.0` as a JavaScript module. Change the version query on each manual update. Use only one resource for this card.
+Download [wall-alarm-card.js](https://github.com/jb773/wall-alarm-card/releases/latest/download/wall-alarm-card.js), copy it to `/config/www/wall-alarm-card.js` and register `/local/wall-alarm-card.js?v=1.1.0` as a JavaScript module. Change the version query on each manual update. Use only one resource for this card.
 
 ### Upgrading from the standalone card
 
@@ -50,6 +52,19 @@ The card follows the panel state. A service call can succeed while the panel sta
 ```yaml
 type: custom:wall-alarm-card
 entity: alarm_control_panel.home
+```
+
+To see the keypad while disarmed, open **Arming and disarming** and choose **Show keypad first, then choose a mode** under **When disarmed** (`arm_code: keypad_first`). Enter a code to enable the arm buttons. To show the keypad when armed, select **Show keypad to disarm** (`disarm_code: prompt`). Modes with their own settings override the defaults.
+
+To hold Home for one second without a code and tap Away to enter a code, use the following settings. Disarming still follows the panel’s code format.
+
+```yaml
+type: custom:wall-alarm-card
+entity: alarm_control_panel.home
+arm_home_code: omit
+arm_home_hold: true
+arm_hold_ms: 1000
+arm_away_code: prompt
 ```
 
 For a compact hallway tablet with a custom Away routine and a larger keypad, replace the example IDs below.

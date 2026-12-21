@@ -9,8 +9,14 @@ Select the card and open its editor. Each setting below has a control. The dashb
 | `entity` | First alarm found | Select an `alarm_control_panel` entity. Required. |
 | `name` | Home Alarm | Subtitle below the state |
 | `show_name` | true | Show the subtitle |
-| `arm_code` | auto | `auto` follows `code_arm_required`, falling back to whether a code format is present. `prompt` asks before direct arming. `omit` sends no code. |
-| `confirm_disarm` | true | Add a second tap when the panel reports no code format |
+| `state_tap_action` | `history` | Tap the status at the top to open history (`history`) or the panel’s More Info dialog (`entity`). Choose `none` to disable the action. |
+| `arm_code` | auto | `keypad_first` shows code entry while disarmed. `prompt` asks after mode selection. `omit` sends no code. `auto` follows `code_arm_required`, falling back to whether a code format is present. |
+| `disarm_code` | auto | `auto` follows the panel’s code format. `prompt` shows code entry. `omit` shows a disarm button. |
+| `arm_hold_ms` | 900 | Hold duration for modes with hold enabled, 400–3000 ms. |
+| `show_hold_text` | true | Under **Keypad and feedback**, turn this off to hide “HOLD” on all hold buttons. The progress bar and hold duration stay the same. |
+| `confirm_disarm` | true | Add a second tap when disarming without a code |
+
+If any available mode uses `keypad_first`, all modes requiring a code share the visible keypad. Enter a code to enable those buttons. Button-only modes and scripts stay available and ignore any digits entered.
 
 A numeric format uses the keypad. Other nonempty formats use a password field. If arming needs a code without a reported format the prompt is numeric. There is no stored PIN option. A script replaces the entire arm action and receives only its own entity ID.
 
@@ -41,6 +47,8 @@ Existing theme variables `--wall-alarm-armed-background` and `--wall-alarm-armed
 
 ## Keypad and feedback
 
+Opening history or entity details clears any partial code. With `state_tap_action: none`, tapping the state leaves code entry untouched.
+
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `disarm_label` | Disarm | Submit label |
@@ -56,6 +64,16 @@ Existing theme variables `--wall-alarm-armed-background` and `--wall-alarm-armed
 ## Arm modes
 
 Each mode has its own editor section. Enabled direct modes follow the panel's feature flags when provided. Icons accept a prefixed ID such as `mdi:shield-home`. A blank script uses the corresponding `alarm_control_panel.alarm_arm_*` action. Script selectors list `script` entities.
+
+Replace `home` in these keys with `away`, `night`, `vacation` or `custom_bypass` for other modes.
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `arm_home_code` | `inherit` | Uses `arm_code` unless set to `auto`, `keypad_first`, `prompt` or `omit`. Scripts skip code entry. |
+| `arm_home_hold` | `false` | Hold the button, Space or Enter until the bar fills to arm, run the script or open code entry. Release early or move off the button to cancel. |
+| `disarm_home_code` | `inherit` | Uses `disarm_code` from Armed Home unless set to `auto`, `prompt` or `omit`. Pending, triggered and arming states use `disarm_code`. |
+
+Only `auto` follows the panel’s reported arming requirement. Choose `omit` to request button-only arming even if the panel reports that a code is required. If Home Assistant rejects the request with “Arming requires a code”, the card opens code entry for that mode. Scripts handle their own authorization.
 
 | Mode | Enable | Label | Icon | Override |
 | --- | --- | --- | --- | --- |

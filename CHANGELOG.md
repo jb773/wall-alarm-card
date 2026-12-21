@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Tap the alarm state to open history by default. Choose entity details or disable the action in the editor.
+- Show the keypad before choosing an arm mode, ask for a code after selection, or arm with a button. Set separate arming and disarming preferences for each mode.
+- Enable hold-to-arm per button with a progress bar, adjustable duration and optional HOLD label.
+- See the panel’s reported defaults in the visual editor. Button-only arming still depends on the panel accepting a request without a code.
+
+Existing v1.0.0 configurations keep their arming and disarming behavior. Reload your dashboards after updating.
+
 ## 1.0.0
 
 First public release of Wall Alarm Card for HACS.
