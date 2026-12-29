@@ -2,7 +2,7 @@
 
 [![Validate](https://github.com/jb773/wall-alarm-card/actions/workflows/validate.yml/badge.svg)](https://github.com/jb773/wall-alarm-card/actions)
 [![Release](https://img.shields.io/github/v/release/jb773/wall-alarm-card)](https://github.com/jb773/wall-alarm-card/releases/latest)
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)
 
 A Home Assistant dashboard card for a wall tablet, phone or desktop. Choose how to arm and disarm, with separate options for each mode.
 
@@ -26,10 +26,9 @@ Offline demo with simplified icons, shown in light and dark themes.
 
 ## Install with HACS
 
-1. Open HACS. In the three-dot menu, select **Custom repositories**.
-2. Enter `https://github.com/jb773/wall-alarm-card` and choose **Dashboard** (called Lovelace or Plugin in some versions). Add it.
-3. Find **Wall Alarm Card**, select **Download**, choose a release and reload the dashboard.
-4. Edit a dashboard, choose **Add card**, search for **Wall Alarm Card** and select your panel. Expand the settings you want to change and save.
+1. Open HACS and search for **Wall Alarm Card**, or use **[Open in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)**.
+2. Open the result, select **Download**, then reload your dashboard.
+3. Edit the dashboard, choose **Add card**, search for **Wall Alarm Card** and select your alarm panel. Expand the settings you want to change and save.
 
 If the card is missing, check **Settings → Dashboards → ⋮ → Resources** in advanced mode. In storage mode, add the JavaScript module `/hacsfiles/wall-alarm-card/wall-alarm-card.js` only if HACS did not already register it. For YAML-managed resources, add that URL under `lovelace.resources` with `type: module`. Reload every tablet after updates.
 

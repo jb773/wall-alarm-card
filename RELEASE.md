@@ -64,7 +64,7 @@ node scripts/github.mjs release $owner --publish
 
 The release command checks main, origin, clean files, remote commit, unused tag, successful Validate run and exact asset bytes. GitHub creates the version tag at the checked commit and publishes a full release with notes and **wall-alarm-card.js**. It does not attach this maintainer ZIP. Ensure your repository permits tag creation.
 
-Open Releases and verify the JS asset. Check the new Validate run following publication. Add the repository as a Dashboard custom repository on a second test installation. Verify download, resource registration, editor, save and reload. Share the repository URL or the README Open in HACS link.
+Open Releases and verify the JS asset. Check the new Validate run following publication. On a second test installation, search for **Wall Alarm Card** in HACS. Verify download, resource registration, editor, save and reload. Share the repository URL or the README Open in HACS link.
 
 ## Manual publishing and recovery
 
@@ -90,8 +90,8 @@ For a manual release, wait for Validate. Open **Releases → Draft a new release
 3. Review, commit and push to main. After Validate succeeds, repeat step 3 above. The version comes from package.json.
 4. For a regression, select a prior working version in HACS when available or restore a saved manual JS file, update its URL version and reload. Publish the correction as a new patch. Avoid reusing tags.
 
-## Optional default listing
+## HACS default listing
 
-A public release works through **Custom repositories**. For inclusion in the main catalog, verify the [current HACS submission checklist](https://www.hacs.xyz/docs/publish/include/), including a clean HACS Action run and subsequent release. As owner or major contributor, fork [hacs/default](https://github.com/hacs/default) to a personal account, branch from master, add your owner/repository alphabetically to `plugin`, and complete the PR template with maintainer edits enabled. Review and acceptance are separate.
+`jb773/wall-alarm-card` is listed in the default HACS catalog following the merge of [hacs/default#16759](https://github.com/hacs/default/pull/16759). Publish updates using the usual release steps above.
 
 References — [HACS plugin layout](https://www.hacs.xyz/docs/publish/plugin/), [manifest and versions](https://www.hacs.xyz/docs/publish/start/), [HACS Action](https://www.hacs.xyz/docs/publish/action/), [Home Assistant custom cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/).
