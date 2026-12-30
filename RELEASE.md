@@ -38,7 +38,7 @@ If Windows blocks npm.ps1, use `npm.cmd` and `npx.cmd`. If Git has no identity, 
 2. Add through the picker. Select a test entity, change mode visibility, size and color. Save, reload and reopen the editor. Check a Sections layout with automatic rows and a narrow phone view.
 3. Confirm a direct arm action, code prompt if required, actual state change and disarm. Test a script override separately. Check invalid entry only on a simulator without lockout or dispatch.
 4. Check panel unavailable, idle clear, tablet sleep and reconnect. Verify a stalled service does not leave keys disabled. Verify no PIN is in saved dashboard YAML.
-5. If switching to HACS later, remove the manual resource before downloading. Avoid loading two versions at once.
+5. If switching to Marketplace later, remove the manual resource before installing. Avoid loading two versions at once.
 
 ## 2. Create a new public repository
 
@@ -50,7 +50,7 @@ node scripts/github.mjs create $owner --dry-run
 node scripts/github.mjs create $owner --publish
 ```
 
-The publish command checks the owner in README and LICENSE, initializes main, commits the project, creates a public repository, adds description and topics, and pushes. It never force-pushes. Inspect the **Actions → Validate** run. Both the browser and HACS jobs should pass. If Actions were disabled, enable them and run Validate manually on main. Check the repository's default branch is main.
+The publish command checks the owner in README and LICENSE, initializes main, commits the project, creates a public repository, adds description and topics, and pushes. It never force-pushes. Inspect the **Actions → Validate** run. Both jobs, `browser` and `hacs`, should pass. If Actions were disabled, enable them and run Validate manually on main. Check the repository's default branch is main.
 
 ## 3. Publish the release
 
@@ -64,7 +64,7 @@ node scripts/github.mjs release $owner --publish
 
 The release command checks main, origin, clean files, remote commit, unused tag, successful Validate run and exact asset bytes. GitHub creates the version tag at the checked commit and publishes a full release with notes and **wall-alarm-card.js**. It does not attach this maintainer ZIP. Ensure your repository permits tag creation.
 
-Open Releases and verify the JS asset. Check the new Validate run following publication. On a second test installation, search for **Wall Alarm Card** in HACS. Verify download, resource registration, editor, save and reload. Share the repository URL or the README Open in HACS link.
+Open Releases and verify the JS asset. Check the new Validate run following publication. On a second test installation, search for **Wall Alarm Card** under **Settings → Marketplace**. Verify installation, resource registration, editor, save and reload. Share the repository URL or the Marketplace link in the README.
 
 ## Manual publishing and recovery
 
@@ -81,17 +81,17 @@ git push -u origin main
 
 If automated creation stopped halfway, inspect `git status`, `git remote -v` and GitHub first. Resume only missing steps, including topics. Do not rerun initialization over an existing repository. If main is protected, use your usual pull request process. If publishing stopped during upload, inspect drafts and tags first. A draft can be finished in GitHub after checking its commit and asset.
 
-For a manual release, wait for Validate. Open **Releases → Draft a new release**, select main, create tag `v1.0.0`, copy the corresponding changelog entry, upload `dist/wall-alarm-card.js` unchanged, and publish as a stable release. Verify the published asset and run the HACS installation test above.
+For a manual release, wait for Validate. Open **Releases → Draft a new release**, select main, create tag `v1.0.0`, copy the corresponding changelog entry, upload `dist/wall-alarm-card.js` unchanged, and publish as a stable release. Verify the published asset and run the Marketplace installation test above.
 
 ## Subsequent versions and rollback
 
 1. Update `dist/wall-alarm-card.js` and its `CARD_VERSION`. Run e.g. `npm version 1.0.1 --no-git-tag-version` to update the package and lockfile. Update the manual resource example in README.
 2. Insert `## 1.0.1` and notes above older entries in CHANGELOG. Use LF endings. Run `npm test` and smoke test.
 3. Review, commit and push to main. After Validate succeeds, repeat step 3 above. The version comes from package.json.
-4. For a regression, select a prior working version in HACS when available or restore a saved manual JS file, update its URL version and reload. Publish the correction as a new patch. Avoid reusing tags.
+4. To roll back a Marketplace update, restore a Home Assistant backup. For a manual installation, restore a saved JS file, update its URL version and reload. Publish the correction as a new patch. Avoid reusing tags.
 
-## HACS default listing
+## Marketplace catalog listing
 
-`jb773/wall-alarm-card` is listed in the default HACS catalog following the merge of [hacs/default#16759](https://github.com/hacs/default/pull/16759). Publish updates using the usual release steps above.
+`jb773/wall-alarm-card` is listed in the Marketplace catalog following the merge of [hacs/default#16759](https://github.com/hacs/default/pull/16759). The Marketplace reads `hacs.json`, and CI validates it with `hacs/action`. Publish updates using the release steps above.
 
-References — [HACS plugin layout](https://www.hacs.xyz/docs/publish/plugin/), [manifest and versions](https://www.hacs.xyz/docs/publish/start/), [HACS Action](https://www.hacs.xyz/docs/publish/action/), [Home Assistant custom cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/).
+References include [Marketplace repository structure](https://contributors.home-assistant.io/marketplace/reference/repository-structure/), [releases and updates](https://contributors.home-assistant.io/marketplace/guides/releases/), [catalog requirements](https://contributors.home-assistant.io/marketplace/guides/catalog/) and [Home Assistant custom cards](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/).

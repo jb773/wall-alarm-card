@@ -2,11 +2,11 @@
 
 [![Validate](https://github.com/jb773/wall-alarm-card/actions/workflows/validate.yml/badge.svg)](https://github.com/jb773/wall-alarm-card/actions)
 [![Release](https://img.shields.io/github/v/release/jb773/wall-alarm-card)](https://github.com/jb773/wall-alarm-card/releases/latest)
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)
+[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)
 
 A Home Assistant dashboard card for a wall tablet, phone or desktop. Choose how to arm and disarm, with separate options for each mode.
 
-**[Open in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)** · [All settings](docs/settings.md) · [Changes](CHANGELOG.md) · [Maintainer guide](RELEASE.md)
+[All settings](docs/settings.md) · [Changes](CHANGELOG.md) · [Maintainer guide](RELEASE.md)
 
 - Configure everything in the dashboard editor. No YAML, helpers or extra cards required.
 - Choose Home, Away, Night, Vacation or Custom bypass. Give each button its own icon, label or script.
@@ -24,13 +24,15 @@ Offline demo with simplified icons, shown in light and dark themes.
 
 **Try it offline.** Download and extract the [source ZIP](https://github.com/jb773/wall-alarm-card/archive/refs/heads/main.zip), then open `docs/demo.html` in your browser. Try a narrow window, switch the theme and change alarm states. The demo uses simplified icons and dummy actions. Use fake codes only.
 
-## Install with HACS
+## Install from Home Assistant Marketplace
 
-1. Open HACS and search for **Wall Alarm Card**, or use **[Open in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jb773&repository=wall-alarm-card&category=plugin)**.
-2. Open the result, select **Download**, then reload your dashboard.
+1. In Home Assistant 2026.11 or later, go to **Settings → Marketplace** and search for **Wall Alarm Card**, or [open the card in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jb773&repository=wall-alarm-card&category=plugin).
+2. Open the result, select **Install** and confirm. Reload your browser after installation.
 3. Edit the dashboard, choose **Add card**, search for **Wall Alarm Card** and select your alarm panel. Expand the settings you want to change and save.
 
-If the card is missing, check **Settings → Dashboards → ⋮ → Resources** in advanced mode. In storage mode, add the JavaScript module `/hacsfiles/wall-alarm-card/wall-alarm-card.js` only if HACS did not already register it. For YAML-managed resources, add that URL under `lovelace.resources` with `type: module`. Reload every tablet after updates.
+Marketplace registers the dashboard resource automatically when resources are managed in the UI. If the card is missing, check **Settings → Dashboards → ⋮ → Resources** in advanced mode. For YAML-managed resources, add `/local/community/wall-alarm-card/wall-alarm-card.js` under `lovelace.resources` with `type: module`. Reload every tablet after updates.
+
+On Home Assistant versions before 2026.11, search for **Wall Alarm Card** in HACS and select **Download**. If you manage resources in YAML on those versions, use `/hacsfiles/wall-alarm-card/wall-alarm-card.js`. Marketplace migrates existing HACS installations automatically when Home Assistant upgrades.
 
 ## Install manually
 
@@ -38,7 +40,7 @@ Download [wall-alarm-card.js](https://github.com/jb773/wall-alarm-card/releases/
 
 ### Upgrading from the standalone card
 
-Keep `custom:wall-alarm-card` and the existing entity and script IDs. Remove the old resource before switching to HACS. Reload fully so the old custom element is no longer registered. Check arm code behavior and the new confirmation for code-free panels. If your integration reports zero supported modes, configure script overrides where appropriate.
+Keep `custom:wall-alarm-card` and the existing entity and script IDs. Remove the old manual resource before installing from Marketplace or HACS. Reload fully so the old custom element is no longer registered. Check arm code behavior and the new confirmation for code-free panels. If your integration reports zero supported modes, configure script overrides where appropriate.
 
 ## Set up your dashboard
 
