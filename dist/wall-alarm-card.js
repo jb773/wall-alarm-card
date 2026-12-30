@@ -1,7 +1,7 @@
 // Wall Alarm Card | MIT | single-file Home Assistant dashboard module
 (() => {
   'use strict';
-  const CARD_VERSION = '1.1.0';
+  const CARD_VERSION = '1.2.0';
   const STATES = {
     disarmed: {
       icon: 'mdi:shield-off-outline',
@@ -259,6 +259,13 @@
   }
   .disarmed-row .header { grid-column: 1 / -1; padding: 6px 4px; }
   .disarmed-row.inline .header { grid-column: auto; }
+  .disarmed-row.inline .titles { flex: 1; container-type: inline-size; }
+  .disarmed-row.inline .state { font-size: clamp(15px, 19cqi, var(--wall-state-font)); }
+  @container (max-width: 400px) {
+    .disarmed-row.inline { --wall-gap: 6px; --wall-badge-size: 34px; }
+    .disarmed-row.inline .header { padding-inline: 0; }
+    .disarmed-row.inline .arm { font-size: 13px; padding-inline: 2px; }
+  }
   .disarmed.card-surface .arm { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
   .arm {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;

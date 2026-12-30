@@ -316,6 +316,23 @@ const assert = require('node:assert/strict');
         assert.ok(!overflow, mode + ' at ' + width);
       }
     }
+    for (const surface of ['transparent', 'card']) {
+      for (const width of [320, 344, 360, 400, 420]) {
+        await page.evaluate(([width, surface]) => {
+          card.style.width = width + 'px';
+          pick.value = 'disarmed';
+          refresh();
+          card.setConfig({ entity, disarmed_layout: 'inline', disarmed_surface: surface });
+          const row = card.shadowRoot.querySelector('.disarmed-row');
+          const state = row.querySelector('.state');
+          const buttons = row.querySelectorAll('.arm');
+          if (state.getClientRects().length !== 1 || buttons.length !== 2 ||
+              [...buttons].some(b => b.offsetTop !== row.querySelector('.header').offsetTop) ||
+              row.scrollWidth > row.clientWidth)
+            throw Error('Inline layout at ' + width + 'px: ' + state.textContent);
+        }, [width, surface]);
+      }
+    }
     assert.deepEqual(errors, []);
     console.log(
       'PASS · editor round trips, actions, masking, idle, timeout, states and widths',

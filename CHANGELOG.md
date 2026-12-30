@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- The inline disarmed layout adjusts text size and spacing to keep both arm buttons on the same row on narrow dashboards. This applies to both transparent and card surfaces.
+
+Reload your dashboards after updating.
+
 ## 1.1.0
 
 - Tap the alarm state to open history by default. Choose entity details or disable the action in the editor.

@@ -34,7 +34,7 @@ If the card is missing, check **Settings → Dashboards → ⋮ → Resources** 
 
 ## Install manually
 
-Download [wall-alarm-card.js](https://github.com/jb773/wall-alarm-card/releases/latest/download/wall-alarm-card.js), copy it to `/config/www/wall-alarm-card.js` and register `/local/wall-alarm-card.js?v=1.1.0` as a JavaScript module. Change the version query on each manual update. Use only one resource for this card.
+Download [wall-alarm-card.js](https://github.com/jb773/wall-alarm-card/releases/latest/download/wall-alarm-card.js), copy it to `/config/www/wall-alarm-card.js` and register `/local/wall-alarm-card.js?v=1.2.0` as a JavaScript module. Change the version query on each manual update. Use only one resource for this card.
 
 ### Upgrading from the standalone card
 
